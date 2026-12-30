@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hearth - Family Dashboard</title>
+  <link rel="icon" href="data:,">
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <!-- Tailwind-processed shared classes: must stay inline for @apply to work -->
+  <style type="text/tailwindcss">
+    .input { @apply w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500; }
+    .label { @apply block text-xs font-semibold text-slate-400 mb-1; }
+    .tab   { @apply px-4 py-2 rounded-lg font-semibold text-sm transition-all cursor-pointer flex items-center space-x-2; }
+  </style>
+
+  <!-- Everything else -->
+  <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body
+  class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased"
+  x-data="{
+    activeTab: 'calendar',
+    tabs: [
+      { id: 'calendar', icon: '📅', label: 'Calendar' },
+      { id: 'shopping', icon: '🛒', label: 'Shopping' },
+      { id: 'chores',    icon: '🧹', label: 'Chores' },
+      { id: 'rewards',   icon: '🎁', label: 'Rewards Store' },
+      { id: 'approvals', icon: '📋', label: 'Approvals' },
+    ],
+  }"
+>
+  <header class="border-b border-slate-800 bg-slate-950/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+
+      <div class="flex items-center space-x-3">
+        <div class="bg-indigo-600 text-white font-black text-xl p-2 rounded-xl shadow-lg shadow-indigo-500/30">🔥</div>
+        <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-amber-400 to-orange-500 bg-clip-text text-transparent">Hearth</h1>
+      </div>
+
+      <nav class="flex max-w-full overflow-x-auto items-center space-x-2 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <template x-for="tab in tabs" :key="tab.id">
+          <button
+            @click="activeTab = tab.id"
+            :class="activeTab === tab.id ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+            class="tab"
+          >
+            <span x-text="tab.icon"></span>
+            <span x-text="tab.label"></span>
+            <template x-if="tab.id === 'approvals' && $store.approvals.pendingCount > 0">
+              <span class="bg-amber-500 text-slate-950 font-black text-xs px-2 py-0.5 rounded-full ml-1" x-text="$store.approvals.pendingCount"></span>
+            </template>
+          </button>
+        </template>
+      </nav>
+
+      <button
+        @click="$dispatch('open-add-user')"
+        class="bg-slate-800 hover:bg-slate-700 text-indigo-400 font-bold px-3 py-2 rounded-xl text-xs border border-slate-700 transition-all cursor-pointer"
+      >
+        + Add User
+      </button>
+
+      <div class="flex items-center space-x-3 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700">
+        <span class="text-xs uppercase font-semibold text-slate-400">Profile:</span>
+        <select @change="$store.family.select($event.target.value)" class="bg-transparent text-amber-300 font-bold focus:outline-none cursor-pointer">
+          <template x-for="user in $store.family.users" :key="user.id">
+            <option
+              :value="user.id"
+              :selected="user.id == $store.family.activeUserId"
+              x-text="`${user.name} (${user.role})`"
+              class="bg-slate-900 text-white"
+            ></option>
+          </template>
+        </select>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    <section data-include="partials/leaderboard.html"></section>
+    <section data-include="partials/next-dinner.html"></section>
+    <section data-include="partials/calendar.html"></section>
+    <section data-include="partials/shopping.html"></section>
+    <section data-include="partials/chores.html"></section>
+    <section data-include="partials/rewards.html"></section>
+    <section data-include="partials/approvals.html"></section>
+  </main>
+
+  <div data-include="partials/modals.html"></div>
+
+  <script type="importmap">
+    { "imports": { "alpinejs": "https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/module.esm.js" } }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

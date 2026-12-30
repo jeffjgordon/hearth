@@ -1,0 +1,249 @@
+<div x-data="calendar" @dinner-changed.window="refresh()" x-show="activeTab === 'calendar'" x-transition.opacity class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+  <!-- Calendar grid -->
+  <div class="lg:col-span-2 bg-slate-800/40 border border-slate-700/60 rounded-2xl p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Family Calendar &amp; Agenda</h2>
+      <span class="text-xs text-slate-500">Click an event to see or edit it</span>
+    </div>
+
+    <!-- Legend: click to show or hide -->
+    <div class="flex flex-wrap items-center gap-2">
+      <template x-for="c in calendars" :key="c.id">
+        <button
+          @click="toggle(c.id)"
+          :class="isShown(c.id) ? 'bg-slate-800 text-slate-100 border-slate-600' : 'text-slate-500 border-slate-800 line-through'"
+          class="flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer"
+        >
+          <span class="w-2.5 h-2.5 rounded-full" :style="{ background: c.color }"></span>
+          <span x-text="c.name"></span>
+        </button>
+      </template>
+      <button
+        @click="toggle('dinner')"
+        :class="isShown('dinner') ? 'bg-slate-800 text-slate-100 border-slate-600' : 'text-slate-500 border-slate-800 line-through'"
+        class="flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer"
+      >
+        <span class="w-2.5 h-2.5 rounded-full" style="background: #8b5cf6"></span>
+        <span>🍽️ Saturday dinner</span>
+      </button>
+      <button @click="showNewCategory = !showNewCategory" class="px-3 py-1 rounded-full border border-dashed border-slate-700 text-indigo-400 hover:text-indigo-300 text-xs font-semibold transition-all cursor-pointer">
+        + Category
+      </button>
+      <button @click="showNewFeed = !showNewFeed" class="px-3 py-1 rounded-full border border-dashed border-slate-700 text-sky-400 hover:text-sky-300 text-xs font-semibold transition-all cursor-pointer">
+        🔗 Connect calendar
+      </button>
+    </div>
+
+    <form x-show="showNewCategory" style="display: none;" @submit.prevent="addCategory()" class="flex items-center gap-2 max-w-md">
+      <input x-model="newCategory.name" type="text" maxlength="100" placeholder="e.g. Scouts, Garage, Doctor" required class="input">
+      <input x-model="newCategory.color" type="color" class="h-10 w-12 shrink-0 bg-transparent border border-slate-700 rounded-xl cursor-pointer">
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl text-sm transition-all cursor-pointer">Add</button>
+    </form>
+
+    <!-- Connect an outside calendar (Google, school, sports) -->
+    <form x-show="showNewFeed" style="display: none;" @submit.prevent="addFeed()" class="space-y-2 bg-slate-900/60 border border-slate-700 rounded-xl p-4 max-w-xl">
+      <div class="flex items-center gap-2">
+        <input x-model="newFeed.name" type="text" maxlength="100" placeholder="Name, e.g. Mom's Google" required class="input">
+        <input x-model="newFeed.color" type="color" class="h-10 w-12 shrink-0 bg-transparent border border-slate-700 rounded-xl cursor-pointer">
+      </div>
+      <input x-model="newFeed.feed_url" type="password" autocomplete="off" spellcheck="false" placeholder="Secret address in iCal format (https://… or webcal://…)" required class="input">
+      <p class="text-xs text-slate-500">
+        In Google Calendar on a computer: open the calendar's ⋮ menu, then Settings and sharing, then copy "Secret address in iCal format" under Integrate calendar. Treat it like a password.
+      </p>
+      <div class="flex gap-2">
+        <button type="submit" :disabled="savingFeed" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-4 py-2 rounded-xl text-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" x-text="savingFeed ? 'Connecting…' : 'Connect'"></button>
+        <button type="button" @click="showNewFeed = false" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-4 py-2 rounded-xl text-sm transition-all cursor-pointer">Cancel</button>
+      </div>
+    </form>
+
+    <!-- Connected calendars that couldn't be refreshed -->
+    <template x-for="p in feedProblems" :key="p.calendar_id">
+      <p class="text-xs text-amber-400" x-text="`Couldn't refresh ${calendarName(p.calendar_id)}: ${p.message}`"></p>
+    </template>
+
+    <div x-ref="calendar" class="min-h-[600px] text-slate-100"></div>
+  </div>
+
+  <!-- Right column: dinner rotation settings, then the dinner editor, a connected event, OR the event form -->
+  <div>
+    <!-- Dinner rotation settings -->
+    <div x-data="dinnerRotation" @dinner-changed.window="load()" class="mb-8">
+      <button @click="open = !open" class="w-full flex items-center justify-between text-sm font-semibold text-slate-400 uppercase tracking-wider cursor-pointer">
+        <span>🍽️ Dinner Rotation</span>
+        <span x-text="open ? '▴' : '▾'"></span>
+      </button>
+
+      <div x-show="open" style="display: none;" class="mt-4 bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5">
+        <form @submit.prevent="save()" class="space-y-4">
+
+          <div>
+            <label class="label">ORDER (FIRST PICKS ON THE START DATE)</label>
+            <ol class="space-y-2">
+              <template x-for="(id, i) in order" :key="id">
+                <li class="flex items-center justify-between bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+                  <span>
+                    <span class="text-slate-500 mr-2" x-text="i + 1"></span>
+                    <span x-text="$store.family.getUserName(id)"></span>
+                  </span>
+                  <span class="flex items-center">
+                    <button type="button" @click="move(i, -1)" :disabled="i === 0" class="px-2 text-slate-400 hover:text-slate-100 disabled:opacity-30 cursor-pointer">↑</button>
+                    <button type="button" @click="move(i, 1)" :disabled="i === order.length - 1" class="px-2 text-slate-400 hover:text-slate-100 disabled:opacity-30 cursor-pointer">↓</button>
+                    <button type="button" @click="remove(i)" class="px-2 text-rose-400 hover:text-rose-300 cursor-pointer">✕</button>
+                  </span>
+                </li>
+              </template>
+            </ol>
+          </div>
+
+          <template x-if="available.length">
+            <select @change="add($event.target.value); $event.target.value = ''" class="input">
+              <option value="">+ Add someone…</option>
+              <template x-for="user in available" :key="user.id">
+                <option :value="user.id" x-text="user.name"></option>
+              </template>
+            </select>
+          </template>
+
+          <div>
+            <label class="label">START DATE (A SATURDAY)</label>
+            <input x-model="startsOn" type="date" :min="nextDay" required class="input">
+            <p class="text-xs text-slate-500 mt-2">Earlier Saturdays keep their old order. This opens set to whoever is up next, so the sequence carries on unless you change it.</p>
+          </div>
+
+          <button type="submit" class="w-full bg-violet-600 hover:bg-violet-500 text-white font-bold py-2.5 rounded-xl transition-all cursor-pointer shadow-lg shadow-violet-600/20">
+            Save Rotation
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Dinner pick editor -->
+    <div x-show="dinner" x-ref="dinner" style="display: none;" class="space-y-4">
+      <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Saturday Dinner Pick</h2>
+      <div class="bg-slate-800/40 border border-violet-500/60 rounded-2xl p-5">
+        <template x-if="dinner">
+          <div class="space-y-4">
+            <div>
+              <p class="font-bold text-slate-100" x-text="dinnerLabel"></p>
+              <p class="text-sm text-slate-400" x-text="dinner.isOverride
+                ? `${$store.family.getUserName(dinner.userId)} is covering for ${$store.family.getUserName(dinner.scheduledId)}.`
+                : `${$store.family.getUserName(dinner.userId)} is up this week.`">
+              </p>
+            </div>
+
+            <form @submit.prevent="saveDinner()" class="space-y-4">
+              <div>
+                <label class="label">WHO'S PICKING?</label>
+                <select x-model.number="dinner.selected" class="input">
+                  <template x-for="user in $store.family.users" :key="user.id">
+                    <option :value="user.id" x-text="user.name"></option>
+                  </template>
+                </select>
+                <p class="text-xs text-slate-500 mt-2">Whoever was scheduled goes next Saturday instead, and everyone after shifts a week.</p>
+              </div>
+
+              <button
+                type="submit"
+                :disabled="dinner.selected === dinner.userId"
+                class="w-full bg-violet-600 hover:bg-violet-500 text-white font-bold py-2.5 rounded-xl transition-all cursor-pointer shadow-lg shadow-violet-600/20 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Save Pick
+              </button>
+
+              <div class="flex gap-3">
+                <button type="button" @click="closeDinner()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Close</button>
+                <template x-if="dinner.isOverride">
+                  <button type="button" @click="resetDinner()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Back to rotation</button>
+                </template>
+              </div>
+            </form>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Event from a connected calendar (read-only) -->
+    <div x-show="feedEvent" style="display: none;" class="space-y-4">
+      <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Connected Calendar Event</h2>
+      <div class="bg-slate-800/40 border border-sky-500/50 rounded-2xl p-5">
+        <template x-if="feedEvent">
+          <div class="space-y-3">
+            <p class="font-bold text-slate-100 break-words" x-text="feedEvent.title"></p>
+            <p class="text-sm text-slate-300" x-text="feedEvent.when"></p>
+            <template x-if="feedEvent.location">
+              <p class="text-sm text-slate-400 break-words" x-text="'📍 ' + feedEvent.location"></p>
+            </template>
+            <template x-if="feedEvent.description">
+              <p class="text-sm text-slate-400 whitespace-pre-line break-words" x-text="feedEvent.description"></p>
+            </template>
+            <p class="text-xs text-slate-500" x-text="'From ' + feedEvent.source + '. Read-only: change it in the original calendar.'"></p>
+            <button type="button" @click="closeFeedEvent()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Close</button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Add / edit event form -->
+    <div x-show="!dinner && !feedEvent" class="space-y-4">
+      <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider" x-text="isEditing ? 'Edit Event' : 'Add Family Event'"></h2>
+      <form
+        x-ref="form"
+        @submit.prevent="save()"
+        :class="isEditing ? 'border-amber-500/60' : 'border-slate-700/60'"
+        class="bg-slate-800/40 border rounded-2xl p-5 space-y-4 transition-colors"
+      >
+        <div>
+          <label class="label">EVENT TITLE</label>
+          <input x-model="form.title" type="text" placeholder="e.g. Cub Scout Campout" required class="input">
+        </div>
+
+        <div>
+          <label class="label">DESCRIPTION</label>
+          <textarea x-model="form.description" placeholder="Optional notes..." rows="2" class="input"></textarea>
+        </div>
+
+        <div>
+          <label class="label">START TIME</label>
+          <input x-model="form.start_time" type="datetime-local" required class="input">
+        </div>
+
+        <div>
+          <label class="label">END TIME</label>
+          <input x-model="form.end_time" type="datetime-local" required class="input">
+        </div>
+
+        <div>
+          <label class="label">WHO / WHAT IS THIS FOR? (PICK ANY)</label>
+          <div class="flex flex-wrap gap-2">
+            <template x-for="c in choices" :key="c.id">
+              <button
+                type="button"
+                @click="toggleChoice(c.id)"
+                :class="form.calendar_ids.includes(c.id) ? 'text-slate-950 font-bold' : 'text-slate-300 border-slate-600 hover:border-slate-400'"
+                :style="form.calendar_ids.includes(c.id) ? { background: c.color, borderColor: c.color } : {}"
+                class="px-3 py-1 rounded-full border text-xs transition-all cursor-pointer"
+                x-text="c.name"
+              ></button>
+            </template>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="!form.calendar_ids.length"
+          x-text="isEditing ? 'Save Changes' : '+ Add Event'"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl transition-all cursor-pointer shadow-lg shadow-indigo-600/20 disabled:opacity-40 disabled:cursor-not-allowed"
+        ></button>
+
+        <template x-if="isEditing">
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" @click="cancelEdit()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Cancel</button>
+            <button type="button" @click="remove()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Delete</button>
+          </div>
+        </template>
+      </form>
+    </div>
+
+  </div>
+</div>

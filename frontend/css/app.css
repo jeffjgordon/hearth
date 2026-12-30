@@ -1,0 +1,26 @@
+/* css/app.css: plain CSS (no @apply) */
+
+/* Points counter pop, used by chores.js on completion */
+@keyframes pop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+.animate-pop { animation: pop 0.4s ease-in-out; }
+
+/* FullCalendar dark theme */
+.fc.fc-theme-standard {
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: rgb(30 41 59 / 0.6);       /* slate-800 */
+  --fc-neutral-text-color: #94a3b8;                  /* slate-400 */
+  --fc-border-color: #334155;                        /* slate-700 */
+  --fc-today-bg-color: rgb(245 158 11 / 0.12);       /* soft amber */
+  --fc-button-bg-color: #1e293b;
+  --fc-button-border-color: #334155;
+  --fc-button-hover-bg-color: #334155;
+  --fc-button-hover-border-color: #475569;
+  --fc-button-active-bg-color: #0f172a;
+  --fc-button-active-border-color: #475569;
+  --fc-list-event-hover-bg-color: rgb(51 65 85 / 0.5);
+}
+.fc .fc-col-header-cell-cushion { color: #cbd5e1; }  /* day names */
+input[type="datetime-local"] { color-scheme: dark; } /* dark native date picker */

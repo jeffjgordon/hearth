@@ -1,0 +1,70 @@
+<div x-data="userModals" @open-add-user.window="showAddUser = true">
+
+  <!-- Add family member -->
+  <div
+    x-show="showAddUser"
+    x-transition.opacity
+    style="display: none;"
+    class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+  >
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-100">👤 Add Family Member</h3>
+        <button @click="showAddUser = false" class="text-slate-400 hover:text-slate-200 cursor-pointer">✕</button>
+      </div>
+
+      <form @submit.prevent="createUser()" class="space-y-4">
+        <div>
+          <label class="label">NAME</label>
+          <input x-model="newUser.name" type="text" placeholder="e.g. Sam" required class="input">
+        </div>
+
+        <div>
+          <label class="label">ROLE</label>
+          <select x-model="newUser.role" class="input">
+            <option value="child">Child</option>
+            <option value="adult">Adult / Parent</option>
+          </select>
+        </div>
+
+        <template x-if="newUser.role === 'adult'">
+          <div>
+            <label class="label text-amber-400">PIN CODE (4–6 DIGITS, REQUIRED FOR ADULTS)</label>
+            <input x-model="newUser.pin_code" type="password" inputmode="numeric" minlength="4" maxlength="6" placeholder="e.g. 1234" required class="input border-amber-500/50 tracking-widest text-center">
+          </div>
+        </template>
+
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button type="button" @click="showAddUser = false" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Cancel</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-indigo-600/20">Save User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Adult PIN unlock -->
+  <div
+    x-show="$store.family.pendingUserId"
+    x-transition.opacity
+    style="display: none;"
+    class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+  >
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <span class="text-3xl">🔒</span>
+        <h3 class="font-bold text-lg text-slate-100">Adult Profile Lock</h3>
+        <p class="text-xs text-slate-400">Enter PIN to switch to <span class="text-amber-400 font-semibold" x-text="$store.family.pendingUser?.name"></span></p>
+      </div>
+
+      <form @submit.prevent="submitPin()" class="space-y-4">
+        <input x-model="enteredPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter PIN" class="input px-4 py-3 text-center text-xl tracking-widest">
+
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" @click="cancelPin()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">Cancel</button>
+          <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-amber-500/20">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>

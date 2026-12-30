@@ -1,0 +1,25 @@
+<div
+  x-data="nextDinner"
+  @dinner-changed.window="load()"
+  x-show="loaded"
+  style="display: none;"
+  class="bg-violet-500/10 border border-violet-500/40 rounded-2xl px-5 py-4"
+>
+  <template x-if="pick">
+    <p class="text-slate-100">
+      <span class="text-xl mr-1">🍽️</span>
+      <span class="font-bold" x-text="$store.family.getUserName(pick.user_id)"></span>
+      picks Saturday dinner
+      <span class="text-slate-400 text-sm" x-text="'· ' + when"></span>
+      <template x-if="pick.is_override">
+        <span class="text-violet-300 text-sm" x-text="'(covering for ' + $store.family.getUserName(pick.scheduled_user_id) + ')'"></span>
+      </template>
+    </p>
+  </template>
+
+  <template x-if="!pick">
+    <button @click="activeTab = 'calendar'" class="text-violet-300 hover:text-violet-200 font-semibold text-sm cursor-pointer">
+      🍽️ Set up the Saturday dinner rotation →
+    </button>
+  </template>
+</div>

@@ -1,0 +1,93 @@
+<div x-data="shopping" x-show="activeTab === 'shopping'" x-transition.opacity class="space-y-6">
+
+  <!-- List picker -->
+  <div class="flex flex-wrap items-center gap-2">
+    <template x-for="list in lists" :key="list.id">
+      <button
+        @click="select(list.id)"
+        :class="list.id === selectedId ? 'bg-slate-800 text-amber-400 border-amber-500/50 shadow' : 'text-slate-400 hover:text-slate-200 border-slate-700'"
+        class="px-4 py-2 rounded-xl border font-semibold text-sm transition-all cursor-pointer"
+      >
+        <span x-text="list.name"></span>
+        <span class="ml-1 text-xs text-slate-500" x-text="openCount(list)"></span>
+      </button>
+    </template>
+    <button @click="showNewList = !showNewList" class="px-4 py-2 rounded-xl border border-dashed border-slate-700 text-indigo-400 hover:text-indigo-300 font-semibold text-sm transition-all cursor-pointer">
+      + New list
+    </button>
+  </div>
+
+  <form x-show="showNewList" style="display: none;" @submit.prevent="createList()" class="flex gap-2 max-w-md">
+    <input x-model="newListName" type="text" maxlength="100" placeholder="e.g. Costco, Christmas" required class="input">
+    <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 rounded-xl text-sm transition-all cursor-pointer">Create</button>
+  </form>
+
+  <template x-if="lists.length === 0">
+    <div class="text-center py-12 bg-slate-800/20 border border-dashed border-slate-800 rounded-2xl max-w-2xl">
+      <p class="text-slate-500 font-medium">No shopping lists yet. Create one to get started. 🛒</p>
+    </div>
+  </template>
+
+  <!-- Selected list -->
+  <template x-if="current">
+    <div class="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5 space-y-4 max-w-2xl">
+
+      <div class="flex items-center justify-between gap-3">
+        <h2 x-show="!renaming" class="text-lg font-bold text-slate-100 break-words" x-text="current.name"></h2>
+
+        <form x-show="renaming" style="display: none;" @submit.prevent="saveRename()" class="flex flex-1 gap-2">
+          <input x-model="renameValue" type="text" maxlength="100" required class="input">
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 rounded-xl text-sm cursor-pointer">Save</button>
+          <button type="button" @click="renaming = false" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-4 rounded-xl text-sm cursor-pointer">Cancel</button>
+        </form>
+
+        <div x-show="!renaming" class="flex items-center text-slate-400">
+          <button @click="startRename()" class="px-2 py-1 hover:text-slate-100 cursor-pointer" title="Rename list">✎</button>
+          <button @click="deleteList()" class="px-2 py-1 hover:text-rose-400 cursor-pointer" title="Delete list">🗑</button>
+        </div>
+      </div>
+
+      <form @submit.prevent="addItem()" class="flex gap-2">
+        <input x-model="newItem" type="text" maxlength="200" placeholder="Add an item…" required class="input">
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-indigo-600/20">Add</button>
+      </form>
+
+      <ul class="space-y-2">
+        <template x-for="item in sortedItems" :key="item.id">
+          <li class="flex items-center gap-3 bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+            <button
+              @click="toggle(item)"
+              :class="item.is_checked ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-slate-600 hover:border-slate-400'"
+              class="w-8 h-8 shrink-0 rounded-lg border-2 flex items-center justify-center font-black transition-all cursor-pointer"
+              :aria-label="item.is_checked ? 'Uncheck item' : 'Check off item'"
+            >
+              <span x-show="item.is_checked">✓</span>
+            </button>
+
+            <div class="flex-1 min-w-0">
+              <p class="break-words" :class="item.is_checked ? 'line-through text-slate-500' : 'text-slate-100'" x-text="item.name"></p>
+              <template x-if="item.added_by_user_id">
+                <p class="text-xs text-slate-500" x-text="'added by ' + $store.family.getUserName(item.added_by_user_id)"></p>
+              </template>
+            </div>
+
+            <button @click="removeItem(item)" class="text-slate-500 hover:text-rose-400 px-2 py-1 cursor-pointer" title="Remove item">✕</button>
+          </li>
+        </template>
+
+        <template x-if="current.items.length === 0">
+          <li class="text-center py-8 text-slate-500 text-sm">Nothing on this list yet.</li>
+        </template>
+      </ul>
+
+      <button
+        x-show="checkedCount > 0"
+        style="display: none;"
+        @click="clearChecked()"
+        class="w-full bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
+        x-text="'Clear ' + checkedCount + ' checked item' + (checkedCount === 1 ? '' : 's')"
+      ></button>
+    </div>
+  </template>
+
+</div>

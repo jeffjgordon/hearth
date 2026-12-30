@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hearth - Family Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Alpine.js CDN -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop { animation: pop 0.4s ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased" x-data="hearthApp()" x-init="init()">
+  <!-- Add Family Member Modal -->
+  <div 
+    x-show="showAddUserModal" 
+    x-transition.opacity
+    class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    style="display: none;"
+  >
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-100 flex items-center space-x-2">
+          <span>👤</span>
+          <span>Add Family Member</span>
+        </h3>
+        <button @click="showAddUserModal = false" class="text-slate-400 hover:text-slate-200 cursor-pointer">✕</button>
+      </div>
+
+      <form @submit.prevent="createUser()" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">NAME</label>
+          <input x-model="newUser.name" type="text" placeholder="e.g. Sam" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">ROLE</label>
+          <select x-model="newUser.role" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+            <option value="child">Child</option>
+            <option value="adult">Adult / Parent</option>
+          </select>
+        </div>
+
+        <!-- PIN Code input appears only for adult profiles -->
+        <template x-if="newUser.role === 'adult'">
+          <div>
+            <label class="block text-xs font-semibold text-amber-400 mb-1">4-DIGIT PIN CODE (REQUIRED FOR ADULTS)</label>
+            <input x-model="newUser.pin_code" type="password" maxlength="6" placeholder="e.g. 1234" required class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500 tracking-widest text-center">
+          </div>
+        </template>
+
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button type="button" @click="showAddUserModal = false" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-indigo-600/20">
+            Save User
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+<!-- Adult PIN Verification Modal -->
+  <div 
+    x-show="showPinModal" 
+    x-transition.opacity
+    class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    style="display: none;"
+  >
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <span class="text-3xl">🔒</span>
+        <h3 class="font-bold text-lg text-slate-100">Adult Profile Lock</h3>
+        <p class="text-xs text-slate-400">Enter PIN to switch to <span class="text-amber-400 font-semibold" x-text="targetUser?.name"></span></p>
+      </div>
+
+      <form @submit.prevent="submitPin()" class="space-y-4">
+        <input 
+          x-model="enteredPin" 
+          type="password" 
+          maxlength="6"
+          placeholder="Enter PIN" 
+          autofocus
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest text-slate-100 focus:outline-none focus:border-amber-500"
+        >
+
+        <div class="grid grid-cols-2 gap-3">
+          <button 
+            type="button" 
+            @click="cancelPinSwitch()"
+            class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button 
+            type="submit" 
+            class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-amber-500/20"
+          >
+            Unlock
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-950/60 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-indigo-600 text-white font-black text-xl p-2 rounded-xl shadow-lg shadow-indigo-500/30">
+          🔥
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-amber-400 to-orange-500 bg-clip-text text-transparent">
+          Hearth
+        </h1>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav class="flex items-center space-x-2 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <button 
+          @click="activeTab = 'chores'" 
+          :class="activeTab === 'chores' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="px-4 py-2 rounded-lg font-semibold text-sm transition-all cursor-pointer flex items-center space-x-2"
+        >
+          <span>🧹</span>
+          <span>Chores</span>
+        </button>
+        <button 
+          @click="activeTab = 'rewards'" 
+          :class="activeTab === 'rewards' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="px-4 py-2 rounded-lg font-semibold text-sm transition-all cursor-pointer flex items-center space-x-2"
+        >
+          <span>🎁</span>
+          <span>Rewards Store</span>
+        </button>
+        <button 
+          @click="activeTab = 'approvals'" 
+          :class="activeTab === 'approvals' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="px-4 py-2 rounded-lg font-semibold text-sm transition-all cursor-pointer flex items-center space-x-2 relative"
+        >
+          <span>📋</span>
+          <span>Approvals</span>
+          <template x-if="pendingCount > 0">
+            <span class="bg-amber-500 text-slate-950 font-black text-xs px-2 py-0.5 rounded-full ml-1" x-text="pendingCount"></span>
+          </template>
+        </button>
+      </nav>
+      <!-- Add User Trigger Button -->
+      <button 
+        @click="showAddUserModal = true" 
+        class="bg-slate-800 hover:bg-slate-700 text-indigo-400 font-bold px-3 py-2 rounded-xl text-xs border border-slate-700 transition-all cursor-pointer flex items-center space-x-1"
+      >
+        <span>+</span>
+        <span>Add User</span>
+      </button>
+      <!-- Active User Selector -->
+      <div class="flex items-center space-x-3 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700">
+        <span class="text-xs uppercase font-semibold text-slate-400">Profile:</span>
+          <select @change="handleUserSelect($event)" class="bg-transparent text-amber-300 font-bold focus:outline-none cursor-pointer">
+            <template x-for="user in users" :key="user.id">
+              <option :value="user.id" :selected="user.id == activeUserId" x-text="user.name + ' (' + user.role + ')'" class="bg-slate-900 text-white"></option>
+            </template>
+          </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- Family Leaderboard Strip (Always Visible) -->
+    <section>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <template x-for="user in users" :key="user.id">
+          <div 
+            class="p-4 rounded-2xl border transition-all duration-300 flex flex-col justify-between"
+            :class="user.id == activeUserId ? 'bg-slate-800/90 border-amber-500/50 shadow-lg shadow-amber-500/10' : 'bg-slate-800/40 border-slate-800'"
+          >
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="font-bold text-base text-slate-100" x-text="user.name"></p>
+                <p class="text-xs text-slate-400 capitalize" x-text="user.role"></p>
+              </div>
+              <span class="text-xl">👤</span>
+            </div>
+            
+            <div class="mt-3 flex items-baseline justify-between pt-2 border-t border-slate-700/50">
+              <div>
+                <span class="text-xs text-slate-400">Points</span>
+                <p class="text-xl font-extrabold text-amber-400" :id="'user-points-' + user.id" x-text="user.points_balance"></p>
+              </div>
+              <div class="text-right">
+                <span class="text-xs text-slate-400">Earned</span>
+                <p class="text-base font-semibold text-emerald-400" x-text="'$' + user.cash_earned.toFixed(2)"></p>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- TAB 1: CHORES BOARD -->
+    <div x-show="activeTab === 'chores'" x-transition.opacity class="space-y-8">
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Chore List (Left 2/3) -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <!-- Filter Toggle Buttons -->
+            <div class="flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+              <button 
+                @click="choreFilter = 'all'" 
+                :class="choreFilter === 'all' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+              >
+                All Chores
+              </button>
+              <button 
+                @click="choreFilter = 'pool'" 
+                :class="choreFilter === 'pool' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+              >
+                Shared Pool 🌐
+              </button>
+              <button 
+                @click="choreFilter = 'assigned'" 
+                :class="choreFilter === 'assigned' ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+              >
+                My Assigned 👤
+              </button>
+            </div>
+            <span class="text-xs text-slate-500" x-text="filteredChores.length + ' tasks shown'"></span>
+          </div>
+
+          <div class="space-y-3">
+            <!-- Changed 'chores' to 'filteredChores' -->
+            <template x-for="chore in filteredChores" :key="chore.id">
+              <div class="bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 rounded-2xl p-5 flex items-center justify-between transition-all group">
+                <div class="space-y-1">
+                  <div class="flex items-center space-x-2">
+                    <h3 class="font-bold text-slate-100 text-lg" x-text="chore.title"></h3>
+                    <span 
+                      class="text-xs px-2 py-0.5 rounded-full font-medium"
+                      :class="chore.chore_type === 'pool' ? 'bg-purple-900/60 text-purple-300 border border-purple-700/50' : 'bg-blue-900/60 text-blue-300 border border-blue-700/50'"
+                      x-text="chore.chore_type === 'assigned' && chore.assigned_user ? 'Assigned to ' + chore.assigned_user.name : chore.chore_type"
+                    ></span>
+                    <span class="text-xs text-slate-400 bg-slate-700/50 px-2 py-0.5 rounded-full" x-text="chore.frequency"></span>
+                    <template x-if="chore.frequency === 'daily' && chore.streak_count > 1">
+                      <span class="text-xs font-black bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full flex items-center space-x-1">
+                        <span>🔥</span>
+                        <span x-text="chore.streak_count + 'd'"></span>
+                      </span>
+                    </template>
+                  </div>
+                  <p class="text-sm text-slate-400" x-text="chore.description || 'No description provided.'"></p>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                  <div class="text-right">
+                    <span class="text-xl font-black text-amber-400" x-text="'+' + chore.point_value"></span>
+                    <span class="text-xs text-amber-400 font-bold block">pts</span>
+                  </div>
+
+                  <button 
+                    @click="completeChore(chore)"
+                    class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-orange-500/20 active:scale-95 transition-all flex items-center space-x-1 cursor-pointer"
+                  >
+                    <span>Complete</span>
+                    <span>✨</span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <template x-if="filteredChores.length === 0">
+              <div class="text-center py-12 bg-slate-800/20 border border-dashed border-slate-800 rounded-2xl">
+                <p class="text-slate-500 font-medium">No chores found for this filter. 🎉</p>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Create Chore Form (Right 1/3) -->
+        <div class="space-y-4">
+          <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Quick Create Chore</h2>
+          <form @submit.prevent="createChore()" class="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">TITLE</label>
+              <input x-model="newChore.title" type="text" placeholder="e.g. Clean bedroom" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">DESCRIPTION</label>
+              <textarea x-model="newChore.description" placeholder="Brief details..." rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">TYPE</label>
+                <select x-model="newChore.chore_type" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                  <option value="pool">Pool (Anyone)</option>
+                  <option value="assigned">Assigned (Specific)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">POINTS</label>
+                <input x-model.number="newChore.point_value" type="number" min="1" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+              </div>
+            </div>
+
+            <!-- Assigned User Dropdown (Shows only when type is 'assigned') -->
+            <template x-if="newChore.chore_type === 'assigned'">
+              <div>
+                <label class="block text-xs font-semibold text-amber-400 mb-1">ASSIGN TO FAMILY MEMBER</label>
+                <select x-model.number="newChore.assigned_user_id" required class="w-full bg-slate-900 border border-amber-500/50 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                  <option value="">Select family member...</option>
+                  <template x-for="user in users" :key="user.id">
+                    <option :value="user.id" x-text="user.name"></option>
+                  </template>
+                </select>
+              </div>
+            </template>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">FREQUENCY</label>
+              <select x-model="newChore.frequency" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                <option value="one-off">One-off</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </div>
+
+            <button type="submit" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-2.5 rounded-xl transition-all cursor-pointer">
+              + Add to Chore List
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: REWARDS STORE -->
+    <div x-show="activeTab === 'rewards'" x-transition.opacity class="space-y-8">
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Rewards List (Left 2/3) -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Catalog Rewards</h2>
+            <span class="text-xs text-slate-500" x-text="rewards.length + ' rewards available'"></span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <template x-for="reward in rewards" :key="reward.id">
+              <div class="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                <div>
+                  <div class="flex justify-between items-start">
+                    <h3 class="font-bold text-slate-100 text-lg" x-text="reward.title"></h3>
+                    <span class="text-amber-400 font-extrabold text-lg" x-text="reward.point_cost + ' pts'"></span>
+                  </div>
+                  <p class="text-sm text-slate-400 mt-1" x-text="reward.description || 'No description provided.'"></p>
+                </div>
+
+                <button 
+                  @click="requestReward(reward)"
+                  class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 rounded-xl transition-all cursor-pointer shadow-lg shadow-indigo-600/20 active:scale-95"
+                >
+                  Request Reward 🎁
+                </button>
+              </div>
+            </template>
+
+            <template x-if="rewards.length === 0">
+              <div class="col-span-2 text-center py-12 bg-slate-800/20 border border-dashed border-slate-800 rounded-2xl">
+                <p class="text-slate-500 font-medium">No rewards added yet!</p>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Add Reward Form (Right 1/3) -->
+        <div class="space-y-4">
+          <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Add New Reward</h2>
+          <form @submit.prevent="createReward()" class="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">REWARD TITLE</label>
+              <input x-model="newReward.title" type="text" placeholder="e.g. 30 Min Extra Screen Time" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">DESCRIPTION</label>
+              <textarea x-model="newReward.description" placeholder="Optional details..." rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">POINT COST</label>
+              <input x-model.number="newReward.point_cost" type="number" min="1" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+            </div>
+
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl transition-all cursor-pointer">
+              + Add Reward
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: APPROVALS QUEUE -->
+    <div x-show="activeTab === 'approvals'" x-transition.opacity class="space-y-6">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Reward Approvals Queue</h2>
+        <span class="text-xs text-slate-500" x-text="redemptions.length + ' total requests'"></span>
+      </div>
+
+      <div class="bg-slate-800/30 border border-slate-800 rounded-2xl overflow-hidden">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase bg-slate-900/50">
+              <th class="p-4">Reward</th>
+              <th class="p-4">User</th>
+              <th class="p-4">Status</th>
+              <th class="p-4">Requested</th>
+              <th class="p-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            <template x-for="req in redemptions" :key="req.id">
+              <tr>
+                <td class="p-4 font-semibold text-slate-200" x-text="req.reward ? req.reward.title : 'Reward #' + req.reward_id"></td>
+                <td class="p-4 text-slate-400" x-text="getUserName(req.user_id)"></td>
+                <td class="p-4">
+                  <span 
+                    class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide"
+                    :class="{
+                      'bg-amber-900/50 text-amber-300 border border-amber-700/50': req.status === 'pending',
+                      'bg-emerald-900/50 text-emerald-300 border border-emerald-700/50': req.status === 'approved',
+                      'bg-rose-900/50 text-rose-300 border border-rose-700/50': req.status === 'denied'
+                    }"
+                    x-text="req.status"
+                  ></span>
+                </td>
+                <td class="p-4 text-slate-500 text-xs" x-text="new Date(req.requested_at).toLocaleDateString()"></td>
+                <td class="p-4 text-right space-x-2">
+                  <template x-if="req.status === 'pending'">
+                    <div class="inline-flex space-x-2">
+                      <button 
+                        @click="reviewRequest(req.id, 'approved')"
+                        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                      >
+                        Approve ✓
+                      </button>
+                      <button 
+                        @click="reviewRequest(req.id, 'denied')"
+                        class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                      >
+                        Deny ✕
+                      </button>
+                    </div>
+                  </template>
+                  <template x-if="req.status !== 'pending'">
+                    <span class="text-xs text-slate-500 italic">Resolved</span>
+                  </template>
+                </td>
+              </tr>
+            </template>
+            <template x-if="redemptions.length === 0">
+              <tr>
+                <td colspan="5" class="p-6 text-center text-slate-500 font-medium">No reward requests in history.</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+<script>
+    const API_BASE_URL = 'http://localhost:8000';
+
+    function hearthApp() {
+      return {
+        activeTab: 'chores',
+        choreFilter: 'assigned',
+        users: [],
+        chores: [],
+        rewards: [],
+        redemptions: [],
+        activeUserId: null,
+        showAddUserModal: false,
+        newChore: {
+          title: '',
+          description: '',
+          chore_type: 'pool',
+          assigned_user_id: null, // <-- Added back so assigned user ID is captured
+          frequency: 'daily',
+          point_value: 10
+        },
+        newReward: {
+          title: '',
+          description: '',
+          point_cost: 50
+        },
+        newUser: {
+          name: '',
+          role: 'child',
+          pin_code: '',
+          points_balance: 0,
+          cash_earned: 0.0
+        },
+
+        // <-- ADDED: Computed filtered chores getter
+        get filteredChores() {
+          if (this.choreFilter === 'pool') {
+            return this.chores.filter(c => c.chore_type === 'pool');
+          } else if (this.choreFilter === 'assigned') {
+            return this.chores.filter(c => 
+              c.chore_type === 'assigned' && 
+              c.assigned_user_id !== null && 
+              parseInt(c.assigned_user_id) === parseInt(this.activeUserId)
+            );
+          }
+          return this.chores;
+        },
+
+        get pendingCount() {
+          return this.redemptions.filter(r => r.status === 'pending').length;
+        },
+
+        async init() {
+          await this.fetchUsers();
+          await this.fetchChores();
+          await this.fetchRewards();
+          await this.fetchRedemptions();
+        },
+
+        async fetchUsers() {
+          const res = await fetch(`${API_BASE_URL}/users/`);
+          this.users = await res.json();
+          if (this.users.length > 0 && !this.activeUserId) {
+            this.activeUserId = this.users[0].id;
+          }
+        },
+
+        async fetchChores() {
+          const res = await fetch(`${API_BASE_URL}/chores/`);
+          this.chores = await res.json();
+        },
+
+        async fetchRewards() {
+          const res = await fetch(`${API_BASE_URL}/rewards/`);
+          this.rewards = await res.json();
+        },
+
+        async fetchRedemptions() {
+          const res = await fetch(`${API_BASE_URL}/rewards/requests`);
+          this.redemptions = await res.json();
+        },
+
+        getUserName(userId) {
+          const user = this.users.find(u => u.id === userId);
+          return user ? user.name : 'Unknown';
+        },
+
+        async completeChore(chore) {
+          if (!this.activeUserId) {
+            alert('Please select an active user profile!');
+            return;
+          }
+
+          const res = await fetch(`${API_BASE_URL}/chores/${chore.id}/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chore_id: chore.id,
+              user_id: parseInt(this.activeUserId),
+              points_awarded: chore.point_value,
+              streak_count: 1
+            })
+          });
+
+          if (res.ok) {
+            confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+            const pointsEl = document.getElementById(`user-points-${this.activeUserId}`);
+            if (pointsEl) {
+              pointsEl.classList.add('animate-pop');
+              setTimeout(() => pointsEl.classList.remove('animate-pop'), 400);
+            }
+            await this.fetchUsers();
+            await this.fetchChores();
+          }
+        },
+
+        async createChore() {
+          // If type is pool, ensure assigned_user_id is null
+          if (this.newChore.chore_type === 'pool') {
+            this.newChore.assigned_user_id = null;
+          }
+
+          const res = await fetch(`${API_BASE_URL}/chores/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.newChore)
+          });
+
+          if (res.ok) {
+            this.newChore.title = '';
+            this.newChore.description = '';
+            this.newChore.chore_type = 'pool';
+            this.newChore.assigned_user_id = null;
+            await this.fetchChores();
+          } else {
+            const err = await res.json();
+            alert(`Failed to create chore: ${err.detail || 'Unknown error'}`);
+          }
+        },
+
+        async createReward() {
+          const res = await fetch(`${API_BASE_URL}/rewards/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.newReward)
+          });
+
+          if (res.ok) {
+            this.newReward.title = '';
+            this.newReward.description = '';
+            await this.fetchRewards();
+          }
+        },
+
+        async requestReward(reward) {
+          if (!this.activeUserId) {
+            alert('Please select an active user profile!');
+            return;
+          }
+
+          const activeUser = this.users.find(u => u.id == this.activeUserId);
+          if (activeUser && activeUser.points_balance < reward.point_cost) {
+            alert(`You need ${reward.point_cost} points, but you only have ${activeUser.points_balance} points!`);
+            return;
+          }
+
+          const res = await fetch(`${API_BASE_URL}/rewards/request`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reward_id: reward.id,
+              user_id: parseInt(this.activeUserId)
+            })
+          });
+
+          if (res.ok) {
+            alert(`Requested "${reward.title}"! An adult can now approve it.`);
+            await this.fetchRedemptions();
+          } else {
+            const err = await res.json();
+            alert(`Failed: ${err.detail || 'Unknown error'}`);
+          }
+        },
+
+        async reviewRequest(requestId, newStatus) {
+          const res = await fetch(`${API_BASE_URL}/rewards/requests/${requestId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              status: newStatus,
+              reviewer_user_id: parseInt(this.activeUserId)
+            })
+          });
+
+          if (res.ok) {
+            await this.fetchUsers();
+            await this.fetchRedemptions();
+          } else {
+            const err = await res.json();
+            alert(`Failed: ${err.detail || 'Error updating status'}`);
+          }
+        },
+
+        showPinModal: false,
+        targetUserId: null,
+        enteredPin: '',
+
+        get targetUser() {
+          return this.users.find(u => u.id == this.targetUserId) || {};
+        },
+
+        handleUserSelect(event) {
+          const selectedId = parseInt(event.target.value);
+          const selectedUser = this.users.find(u => u.id === selectedId);
+
+          if (selectedUser && ['adult', 'parent'].includes((selectedUser.role || '').toLowerCase())) {
+            this.targetUserId = selectedId;
+            this.enteredPin = '';
+            this.showPinModal = true;
+          } else {
+            this.activeUserId = selectedId;
+          }
+        },
+
+        cancelPinSwitch() {
+          this.showPinModal = false;
+          this.targetUserId = null;
+          this.enteredPin = '';
+        },
+
+        async submitPin() {
+          const res = await fetch(`${API_BASE_URL}/users/${this.targetUserId}/verify-pin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin_code: this.enteredPin })
+          });
+
+          if (res.ok) {
+            this.activeUserId = this.targetUserId;
+            this.cancelPinSwitch();
+          } else {
+            alert('Incorrect PIN code!');
+            this.enteredPin = '';
+          }
+        },
+
+        async createUser() {
+          // Generate a safe unique username from the name if not provided
+          const generatedUsername = this.newUser.name.toLowerCase().replace(/\s+/g, '_');
+
+          const payload = {
+            username: generatedUsername, // <--- Added username field required by backend
+            name: this.newUser.name,
+            role: this.newUser.role,
+            points_balance: 0,
+            cash_earned: 0.00,
+            pin_code: this.newUser.role === 'adult' ? this.newUser.pin_code : null
+          };
+
+          const res = await fetch(`${API_BASE_URL}/users/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            this.newUser = { name: '', role: 'child', pin_code: '', points_balance: 0, cash_earned: 0.00 };
+            this.showAddUserModal = false;
+            await this.fetchUsers();
+          } else {
+            const err = await res.json();
+            alert(`Failed to create user: ${err.detail || 'Unknown error'}`);
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
+</body>
+</html>

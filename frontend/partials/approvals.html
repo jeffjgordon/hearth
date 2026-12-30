@@ -1,0 +1,55 @@
+<div x-show="activeTab === 'approvals'" x-transition.opacity class="space-y-6">
+  <div class="flex items-center justify-between">
+    <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Reward Approvals Queue</h2>
+    <span class="text-xs text-slate-500" x-text="$store.approvals.requests.length + ' total requests'"></span>
+  </div>
+
+  <div class="bg-slate-800/30 border border-slate-800 rounded-2xl overflow-hidden">
+    <table class="w-full text-left border-collapse text-sm">
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase bg-slate-900/50">
+          <th class="p-4">Reward</th>
+          <th class="p-4">User</th>
+          <th class="p-4">Status</th>
+          <th class="p-4">Requested</th>
+          <th class="p-4 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800">
+        <template x-for="req in $store.approvals.requests" :key="req.id">
+          <tr>
+            <td class="p-4 font-semibold text-slate-200" x-text="req.reward ? req.reward.title : 'Reward #' + req.reward_id"></td>
+            <td class="p-4 text-slate-400" x-text="$store.family.getUserName(req.user_id)"></td>
+            <td class="p-4">
+              <span
+                class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide"
+                :class="{
+                  'bg-amber-900/50 text-amber-300 border border-amber-700/50': req.status === 'pending',
+                  'bg-emerald-900/50 text-emerald-300 border border-emerald-700/50': req.status === 'approved',
+                  'bg-rose-900/50 text-rose-300 border border-rose-700/50': req.status === 'denied'
+                }"
+                x-text="req.status"
+              ></span>
+            </td>
+            <td class="p-4 text-slate-500 text-xs" x-text="new Date(req.requested_at).toLocaleDateString()"></td>
+            <td class="p-4 text-right">
+              <template x-if="req.status === 'pending'">
+                <div class="inline-flex space-x-2">
+                  <button @click="$store.approvals.review(req.id, 'approved')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer">Approve ✓</button>
+                  <button @click="$store.approvals.review(req.id, 'denied')" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer">Deny ✕</button>
+                </div>
+              </template>
+              <template x-if="req.status !== 'pending'">
+                <span class="text-xs text-slate-500 italic">Resolved</span>
+              </template>
+            </td>
+          </tr>
+        </template>
+
+        <template x-if="$store.approvals.requests.length === 0">
+          <tr><td colspan="5" class="p-6 text-center text-slate-500 font-medium">No reward requests in history.</td></tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</div>

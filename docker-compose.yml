@@ -1,0 +1,60 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Database Service (PostgreSQL)
+  # ---------------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: hearth_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hearth_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hearth_secret_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-hearth_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hearth_admin} -d ${POSTGRES_DB:-hearth_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Backend Service (FastAPI)
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hearth_backend
+    restart: unless-stopped
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hearth_admin}:${POSTGRES_PASSWORD:-hearth_secret_pass}@db:5432/${POSTGRES_DB:-hearth_db}
+      SECRET_KEY: ${SECRET_KEY:-dev_secret_key_change_in_prod}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Frontend Service (React + Vite)
+  # ---------------------------------------------------------------------------
+  frontend:
+      build: ./frontend
+      container_name: hearth_frontend
+      ports:
+        - "3000:80"
+      volumes:
+        - ./frontend:/usr/share/nginx/html
+      depends_on:
+        - backend
+      restart: always
+
+volumes:
+  postgres_data:

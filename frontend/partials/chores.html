@@ -1,0 +1,187 @@
+<div x-data="chores" x-show="activeTab === 'chores'" x-transition.opacity class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+  <!-- Chore list -->
+  <div class="lg:col-span-2 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <template x-for="f in filters" :key="f.id">
+          <button
+            @click="filter = f.id"
+            :class="filter === f.id ? 'bg-slate-800 text-amber-400 shadow' : 'text-slate-400 hover:text-slate-200'"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            x-text="f.label"
+          ></button>
+        </template>
+      </div>
+      <span class="text-xs text-slate-500" x-text="filtered.length + ' tasks shown'"></span>
+    </div>
+
+    <div class="space-y-3">
+      <template x-for="chore in filtered" :key="chore.id">
+        <div class="bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 rounded-2xl p-5 flex items-center justify-between gap-4 transition-all">
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-slate-100 text-lg break-words" x-text="chore.title"></h3>
+              <span
+                class="text-xs px-2 py-0.5 rounded-full font-medium"
+                :class="chore.chore_type === 'pool' ? 'bg-purple-900/60 text-purple-300 border border-purple-700/50' : 'bg-blue-900/60 text-blue-300 border border-blue-700/50'"
+                x-text="chore.chore_type === 'assigned' && chore.assigned_user ? 'Assigned to ' + chore.assigned_user.name : chore.chore_type"
+              ></span>
+              <span class="text-xs text-slate-400 bg-slate-700/50 px-2 py-0.5 rounded-full" x-text="chore.frequency"></span>
+              <template x-if="chore.streak_count > 1">
+                <span class="text-xs font-black bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full">
+                  🔥 <span x-text="chore.streak_count + (chore.frequency === 'weekly' ? 'w' : 'd')"></span>
+                </span>
+              </template>
+              <template x-if="chore.next_points > chore.point_value">
+                <span class="text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full"
+                      x-text="'+' + (chore.next_points - chore.point_value) + ' bonus'"></span>
+              </template>
+              <template x-if="chore.frequency === 'repeatable'">
+                <span class="text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-full"
+                      x-text="'∞ ' + chore.completions_today + (chore.daily_limit ? '/' + chore.daily_limit : '') + ' today'"></span>
+              </template>
+            </div>
+            <p class="text-sm text-slate-400 break-words" x-text="chore.description || 'No description provided.'"></p>
+
+            <!-- Adult profiles only -->
+            <template x-if="isAdult">
+              <div class="flex items-center gap-3 pt-1 text-xs text-slate-500">
+                <button @click="startEdit(chore)" class="hover:text-slate-200 cursor-pointer">Edit</button>
+                <button @click="archive(chore)" class="hover:text-slate-200 cursor-pointer">Archive</button>
+              </div>
+            </template>
+          </div>
+
+          <div class="flex items-center space-x-4 shrink-0">
+            <div class="text-right">
+              <span class="text-xl font-black text-amber-400" x-text="'+' + (chore.next_points ?? chore.point_value)"></span>
+              <span class="text-xs text-amber-400 font-bold block">pts</span>
+            </div>
+            <button
+              @click="complete(chore)"
+              :disabled="!chore.can_complete || busy"
+              x-text="chore.can_complete ? 'Complete ✨' : 'Done for today ✓'"
+              class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-orange-500/20 active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            ></button>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="filtered.length === 0">
+        <div class="text-center py-12 bg-slate-800/20 border border-dashed border-slate-800 rounded-2xl">
+          <p class="text-slate-500 font-medium">No chores found for this filter. 🎉</p>
+        </div>
+      </template>
+    </div>
+
+    <!-- Archived chores (adult profiles only) -->
+    <template x-if="isAdult">
+      <div class="pt-2">
+        <button @click="showArchived = !showArchived" class="text-xs font-semibold text-slate-400 hover:text-slate-200 uppercase tracking-wider cursor-pointer">
+          <span x-text="showArchived ? '▴' : '▾'"></span>
+          Archived (<span x-text="archivedChores.length"></span>)
+        </button>
+
+        <div x-show="showArchived" style="display: none;" class="mt-3 space-y-2">
+          <template x-for="chore in archivedChores" :key="chore.id">
+            <div class="flex items-center justify-between gap-3 bg-slate-800/30 border border-slate-800 rounded-xl px-4 py-3">
+              <div class="min-w-0">
+                <p class="text-slate-300 font-semibold break-words" x-text="chore.title"></p>
+                <p class="text-xs text-slate-500">
+                  <span x-text="chore.frequency"></span> ·
+                  <span x-text="chore.point_value + ' pts'"></span>
+                </p>
+              </div>
+              <div class="flex items-center gap-3 text-xs shrink-0">
+                <button @click="restore(chore)" class="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer">Restore</button>
+                <button @click="destroy(chore)" class="text-slate-500 hover:text-rose-400 cursor-pointer">Delete</button>
+              </div>
+            </div>
+          </template>
+
+          <template x-if="archivedChores.length === 0">
+            <p class="text-xs text-slate-500">Nothing archived.</p>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Create / edit -->
+  <div class="space-y-4">
+    <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider" x-text="isEditing ? 'Edit Chore' : 'Quick Create Chore'"></h2>
+    <form
+      x-ref="form"
+      @submit.prevent="save()"
+      :class="isEditing ? 'border-amber-500/60' : 'border-slate-700/60'"
+      class="bg-slate-800/40 border rounded-2xl p-5 space-y-4 transition-colors"
+    >
+      <div>
+        <label class="label">TITLE</label>
+        <input x-model="newChore.title" type="text" placeholder="e.g. Clean bedroom" required class="input">
+      </div>
+
+      <div>
+        <label class="label">DESCRIPTION</label>
+        <textarea x-model="newChore.description" placeholder="Brief details..." rows="2" class="input"></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label">TYPE</label>
+          <select x-model="newChore.chore_type" class="input">
+            <option value="pool">Pool (Anyone)</option>
+            <option value="assigned">Assigned (Specific)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">POINTS</label>
+          <input x-model.number="newChore.point_value" type="number" min="1" required class="input">
+        </div>
+      </div>
+
+      <template x-if="newChore.chore_type === 'assigned'">
+        <div>
+          <label class="label text-amber-400">ASSIGN TO FAMILY MEMBER</label>
+          <select x-model.number="newChore.assigned_user_id" required class="input border-amber-500/50">
+            <option value="">Select family member...</option>
+            <template x-for="user in $store.family.users" :key="user.id">
+              <option :value="user.id" x-text="user.name"></option>
+            </template>
+          </select>
+        </div>
+      </template>
+
+      <div>
+        <label class="label">FREQUENCY</label>
+        <select x-model="newChore.frequency" class="input">
+          <option value="one-off">One-off</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="repeatable">Repeatable (anytime)</option>
+        </select>
+      </div>
+
+      <template x-if="newChore.frequency === 'repeatable'">
+        <div>
+          <label class="label">MAX PER DAY (BLANK = UNLIMITED)</label>
+          <input x-model.number="newChore.daily_limit" type="number" min="1" placeholder="e.g. 1" class="input">
+        </div>
+      </template>
+
+      <button
+        type="submit"
+        x-text="isEditing ? 'Save Changes' : '+ Add to Chore List'"
+        class="w-full bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-2.5 rounded-xl transition-all cursor-pointer"
+      ></button>
+
+      <template x-if="isEditing">
+        <button type="button" @click="cancelEdit()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all cursor-pointer">
+          Cancel
+        </button>
+      </template>
+    </form>
+  </div>
+
+</div>
